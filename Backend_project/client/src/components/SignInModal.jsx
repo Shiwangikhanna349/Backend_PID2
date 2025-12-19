@@ -94,11 +94,15 @@ const SignInModal = ({ isOpen, onClose }) => {
 
       setSuccessMessage("Signed in successfully!");
 
-      login({
+      // Store token and user data
+      const userData = {
         id: response.data.user.id,
         name: `${response.data.user.firstName} ${response.data.user.lastName}`,
         email: response.data.user.email,
-      });
+        role: response.data.user.role,
+      };
+
+      login(userData, response.data.token);
 
       setFormData({
         email: "",

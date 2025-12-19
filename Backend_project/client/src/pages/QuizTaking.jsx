@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { io } from "socket.io-client";
 
 const QuizTaking = () => {
   const { id } = useParams();
@@ -14,13 +15,211 @@ const QuizTaking = () => {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const submitOnTimeoutRef = useRef(false);
   const startTimeRef = useRef(null);
+  const socketRef = useRef(null);
+  const fallbackTimerRef = useRef(null);
+  const handleSubmitRef = useRef(null);
+  const quizRef = useRef(null);
+  const answersRef = useRef({});
+  const timeLeftRef = useRef(null);
+  const navigateRef = useRef(null);
+  const submittingRef = useRef(false);
+  const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
     fetchQuiz();
   }, [id]);
 
+  // Keep refs updated with latest values
+  useEffect(() => {
+    quizRef.current = quiz;
+    answersRef.current = answers;
+    timeLeftRef.current = timeLeft;
+    navigateRef.current = navigate;
+  }, [quiz, answers, timeLeft, navigate]);
+
+  // Keep submitting ref updated
+  useEffect(() => {
+    submittingRef.current = submitting;
+  }, [submitting]);
+
+  // WebSocket connection and quiz room management
+  useEffect(() => {
+    if (!quiz || !id) return;
+
+    // Initialize WebSocket connection
+    const socket = io("http://localhost:5002", {
+      transports: ["websocket"],
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionAttempts: 5,
+    });
+
+    socketRef.current = socket;
+
+    // Connection event handlers
+    socket.on("connect", () => {
+      console.log("WebSocket connected");
+      setIsConnected(true);
+      
+      // Join quiz room when connected
+      socket.emit("join_quiz", id);
+    });
+
+    socket.on("disconnect", () => {
+      console.log("WebSocket disconnected");
+      setIsConnected(false);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("WebSocket connection error:", error);
+      setIsConnected(false);
+    });
+
+    // Quiz timer events
+    socket.on("timer_update", (data) => {
+      if (data.timeLeft !== undefined) {
+        setTimeLeft(data.timeLeft);
+        timeLeftRef.current = data.timeLeft;
+        
+        // Backup check: if timer reaches 0 and we haven't submitted, trigger auto-submit
+        if (data.timeLeft <= 0 && !submittingRef.current && !submitOnTimeoutRef.current) {
+          console.log("Timer reached 0, triggering backup auto-submit");
+          submitOnTimeoutRef.current = true;
+          
+          // Use the same auto-submit logic
+          const currentQuiz = quizRef.current;
+          const currentAnswers = answersRef.current;
+          const currentNavigate = navigateRef.current;
+          
+          if (currentQuiz && currentNavigate) {
+            setSubmitting(true);
+            setShowConfirmDialog(false);
+            
+            setTimeout(() => {
+              const endTime = new Date();
+              const startTime = startTimeRef.current || endTime;
+              const timeTakenMs = endTime - startTime;
+              const timeTakenMinutes = Math.round((timeTakenMs / 1000 / 60) * 10) / 10;
+              const timeTakenSeconds = Math.floor(timeTakenMs / 1000);
+              const submissionTime = endTime.toLocaleString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+              });
+
+              currentNavigate(`/quiz/${id}/results`, {
+                state: { 
+                  quiz: currentQuiz, 
+                  answers: currentAnswers,
+                  timeTakenSeconds: timeTakenSeconds,
+                  timeTakenMinutes: timeTakenMinutes,
+                  submissionTime: submissionTime,
+                },
+              });
+            }, 500);
+          }
+        }
+      }
+    });
+
+    socket.on("quiz_started", (data) => {
+      console.log("Quiz started via WebSocket", data);
+      if (data.startTime) {
+        startTimeRef.current = new Date(data.startTime);
+      }
+    });
+
+    socket.on("auto_submit", (data) => {
+      console.log("Auto-submit triggered:", data.message);
+      submitOnTimeoutRef.current = true;
+      
+      // Force submission - use refs to get latest values
+      const performAutoSubmit = () => {
+        // Get latest values from refs
+        const currentQuiz = quizRef.current;
+        const currentAnswers = answersRef.current;
+        const currentNavigate = navigateRef.current;
+        
+        if (!currentQuiz) {
+          console.error("Quiz not available for auto-submit");
+          return;
+        }
+
+        setSubmitting(true);
+        setShowConfirmDialog(false);
+        
+        // Small delay to show submitting state
+        setTimeout(() => {
+          const endTime = new Date();
+          const startTime = startTimeRef.current || endTime;
+          const timeTakenMs = endTime - startTime;
+          const timeTakenMinutes = Math.round((timeTakenMs / 1000 / 60) * 10) / 10;
+          const timeTakenSeconds = Math.floor(timeTakenMs / 1000);
+          const submissionTime = endTime.toLocaleString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
+          });
+
+          if (currentNavigate) {
+            currentNavigate(`/quiz/${id}/results`, {
+              state: { 
+                quiz: currentQuiz, 
+                answers: currentAnswers,
+                timeTakenSeconds: timeTakenSeconds,
+                timeTakenMinutes: timeTakenMinutes,
+                submissionTime: submissionTime,
+              },
+            });
+          }
+        }, 500);
+      };
+
+      // Try using handleSubmit ref first, otherwise use direct submission
+      if (handleSubmitRef.current) {
+        try {
+          handleSubmitRef.current(true);
+        } catch (error) {
+          console.error("Error calling handleSubmit for auto-submit:", error);
+          performAutoSubmit();
+        }
+      } else {
+        console.warn("handleSubmit ref not available, using direct submission");
+        performAutoSubmit();
+      }
+    });
+
+    socket.on("error", (error) => {
+      console.error("WebSocket error:", error);
+    });
+
+    // Cleanup on unmount
+    return () => {
+      if (socketRef.current) {
+        socket.emit("leave_quiz", id);
+        socket.disconnect();
+        socketRef.current = null;
+      }
+      // Clean up fallback timer if exists
+      if (fallbackTimerRef.current) {
+        clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    };
+  }, [quiz, id]);
+
   const handleSubmit = useCallback(async (confirmed = false) => {
-    if (!started || submitting) return;
+    // Allow auto-submit even if started is false or submitting is true
+    const isAutoSubmit = submitOnTimeoutRef.current || confirmed;
+    if (!isAutoSubmit && (!started || submitting)) return;
 
     // Show confirmation dialog if not already confirmed
     if (!confirmed && !submitOnTimeoutRef.current) {
@@ -77,21 +276,13 @@ const QuizTaking = () => {
     });
   }, [started, submitting, answers, quiz, timeLeft, navigate, id]);
 
+  // Keep handleSubmit ref updated
   useEffect(() => {
-    if (started && timeLeft > 0 && !submitting) {
-      const timer = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            submitOnTimeoutRef.current = true;
-            handleSubmit(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [started, timeLeft, submitting, handleSubmit]);
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
+
+  // Remove client-side timer - server now controls the timer via WebSocket
+  // Timer updates are received via WebSocket 'timer_update' event
 
   const fetchQuiz = async () => {
     try {
@@ -110,8 +301,35 @@ const QuizTaking = () => {
   };
 
   const startQuiz = () => {
-    setStarted(true);
-    startTimeRef.current = new Date(); // Record start time
+    if (socketRef.current && socketRef.current.connected) {
+      // Emit start_quiz event to server
+      socketRef.current.emit("start_quiz", id);
+      setStarted(true);
+    } else {
+      // Fallback if WebSocket is not connected
+      console.warn("WebSocket not connected, using fallback timer");
+      setStarted(true);
+      startTimeRef.current = new Date();
+      // Fallback client-side timer (less secure, but works if WebSocket fails)
+      // Clear any existing fallback timer
+      if (fallbackTimerRef.current) {
+        clearInterval(fallbackTimerRef.current);
+      }
+      fallbackTimerRef.current = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            if (fallbackTimerRef.current) {
+              clearInterval(fallbackTimerRef.current);
+              fallbackTimerRef.current = null;
+            }
+            submitOnTimeoutRef.current = true;
+            handleSubmit(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
   };
 
   const handleAnswerChange = (questionIndex, value) => {
@@ -231,9 +449,16 @@ const QuizTaking = () => {
                 timeLeft < 60 ? "text-red-600" : "text-gray-900"
               }`}
             >
-              {formatTime(timeLeft)}
+              {timeLeft !== null ? formatTime(timeLeft) : "--:--"}
             </div>
-            <p className="text-xs text-gray-500">Time Remaining</p>
+            <p className="text-xs text-gray-500">
+              Time Remaining
+              {isConnected ? (
+                <span className="ml-2 text-green-600">●</span>
+              ) : (
+                <span className="ml-2 text-red-600">●</span>
+              )}
+            </p>
           </div>
         </div>
 
@@ -243,7 +468,7 @@ const QuizTaking = () => {
             {quiz.questions.map((question, qIndex) => {
               const isAnswered = answers[qIndex] !== undefined && answers[qIndex] !== null && answers[qIndex] !== "";
               return (
-              <div key={qIndex} className={`border-b pb-6 last:border-b-0 ${isAnswered ? 'bg-green-50 border-green-200 rounded-lg p-4' : ''}`}>
+              <div key={qIndex} className={`border-b pb-6 last:border-b-0 ${isAnswered ? 'rounded-lg p-4' : ''}`}>
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-lg font-semibold text-gray-900">

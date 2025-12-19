@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { authenticateToken, JWT_SECRET } = require("../middleware/auth");
 
 router.post("/register", async (req, res) => {
   try {
@@ -61,6 +63,12 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({
+        message: "Your account has been deactivated",
+      });
+    }
+
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -68,8 +76,22 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    // Generate JWT token
+    const token = jwt.sign(
+      {
+        userId: user._id,
+        email: user.email,
+        role: user.role,
+      },
+      JWT_SECRET,
+      {
+        expiresIn: "7d", // Token expires in 7 days
+      }
+    );
+
     res.json({
       message: "Login successful",
+      token: token,
       user: {
         id: user._id,
         firstName: user.firstName,
@@ -93,6 +115,47 @@ router.get("/", async (req, res) => {
     res.json(users);
   } catch (error) {
     console.error("Get users error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Verify token endpoint
+router.get("/verify", authenticateToken, async (req, res) => {
+  try {
+    res.json({
+      message: "Token is valid",
+      user: {
+        id: req.user._id,
+        name: `${req.user.firstName} ${req.user.lastName}`, // Format name same as login
+        firstName: req.user.firstName,
+        lastName: req.user.lastName,
+        email: req.user.email,
+        role: req.user.role,
+        createdAt: req.user.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("Token verification error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Get current user profile (requires authentication)
+router.get("/me", authenticateToken, async (req, res) => {
+  try {
+    res.json({
+      id: req.user._id,
+      name: `${req.user.firstName} ${req.user.lastName}`, // Format name same as login
+      firstName: req.user.firstName,
+      lastName: req.user.lastName,
+      email: req.user.email,
+      role: req.user.role,
+      isActive: req.user.isActive,
+      enrolledCourses: req.user.enrolledCourses,
+      createdAt: req.user.createdAt,
+    });
+  } catch (error) {
+    console.error("Get current user error:", error);
     res.status(500).json({ message: "Server error" });
   }
 });
