@@ -2,7 +2,9 @@
 const path = require("path");
 // Load .env file if it exists (for local development)
 // In production (Render), environment variables are set directly
-require("dotenv").config({ path: path.resolve(__dirname, ".env") });
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config();
+}
 
 // Debug: Log environment variable status (without exposing secrets)
 console.log("Environment check:");
@@ -223,10 +225,13 @@ app.get("/admin/login", (req, res) => {
 // Admin login POST route
 app.post("/admin/login", async (req, res) => {
   try {
+    console.log("Admin login attempt started");
     const { email, password } = req.body;
+    console.log("Email received:", email ? "yes" : "no");
 
     // Validate input
     if (!email || !password) {
+      console.log("Validation failed: missing email or password");
       return res.render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Email and password are required",
@@ -234,8 +239,12 @@ app.post("/admin/login", async (req, res) => {
       });
     }
 
+    console.log("Looking up user in database...");
     const user = await User.findOne({ email });
+    console.log("User found:", user ? "yes" : "no");
+    
     if (!user) {
+      console.log("User not found for email:", email);
       return res.render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Invalid email or password",
@@ -244,7 +253,9 @@ app.post("/admin/login", async (req, res) => {
     }
 
     // Check if user is admin
+    console.log("User role:", user.role);
     if (user.role !== "admin") {
+      console.log("User is not admin");
       return res.render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Access denied. Admin privileges required.",
@@ -252,7 +263,9 @@ app.post("/admin/login", async (req, res) => {
       });
     }
 
+    console.log("Checking if user is active...");
     if (!user.isActive) {
+      console.log("User account is inactive");
       return res.render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Your account has been deactivated",
@@ -260,8 +273,12 @@ app.post("/admin/login", async (req, res) => {
       });
     }
 
+    console.log("Validating password...");
     const isPasswordValid = await user.comparePassword(password);
+    console.log("Password valid:", isPasswordValid);
+    
     if (!isPasswordValid) {
+      console.log("Invalid password");
       return res.render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Invalid email or password",
@@ -269,7 +286,13 @@ app.post("/admin/login", async (req, res) => {
       });
     }
 
+    console.log("Password validated successfully");
+
     // Validate JWT_SECRET before generating token
+    console.log("Validating JWT_SECRET...");
+    console.log("JWT_SECRET exists:", !!JWT_SECRET);
+    console.log("JWT_SECRET length:", JWT_SECRET ? JWT_SECRET.length : 0);
+    
     if (!JWT_SECRET || JWT_SECRET === "your-secret-key-change-in-production" || JWT_SECRET.length < 10) {
       console.error("ERROR: JWT_SECRET is not properly configured!");
       console.error("JWT_SECRET value:", JWT_SECRET ? `"${JWT_SECRET.substring(0, 10)}..." (length: ${JWT_SECRET.length})` : "undefined");
@@ -283,6 +306,7 @@ app.post("/admin/login", async (req, res) => {
     }
 
     // Generate JWT token with proper payload
+    console.log("Generating JWT token...");
     let token;
     try {
       token = jwt.sign(
@@ -296,8 +320,10 @@ app.post("/admin/login", async (req, res) => {
           expiresIn: "7d",
         }
       );
+      console.log("JWT token generated successfully");
     } catch (jwtError) {
       console.error("JWT signing error:", jwtError);
+      console.error("JWT error stack:", jwtError.stack);
       return res.status(500).render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Authentication error. Please try again.",
@@ -306,24 +332,38 @@ app.post("/admin/login", async (req, res) => {
     }
 
     // Set token in cookie with secure settings
-    // secure: true only in production (HTTPS required)
+    console.log("Setting cookie...");
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie("adminToken", token, {
-      httpOnly: true,
-      secure: isProduction, // Only use secure cookies in production (HTTPS)
-      sameSite: isProduction ? "none" : "lax", // "none" requires secure: true
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    console.log("Is production:", isProduction);
+    
+    try {
+      res.cookie("adminToken", token, {
+        httpOnly: true,
+        secure: isProduction, // Only use secure cookies in production (HTTPS)
+        sameSite: isProduction ? "none" : "lax", // "none" requires secure: true
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: "/",
+      });
+      console.log("Cookie set successfully");
+    } catch (cookieError) {
+      console.error("Error setting cookie:", cookieError);
+      throw cookieError;
+    }
 
     // Redirect to admin dashboard
+    console.log("Redirecting to /admin...");
     res.redirect("/admin");
+    console.log("Redirect sent");
   } catch (error) {
-    console.error("Admin login error:", error);
+    console.error("=== ADMIN LOGIN ERROR ===");
+    console.error("Error name:", error.name);
+    console.error("Error message:", error.message);
     console.error("Error stack:", error.stack);
+    console.error("Error at:", new Date().toISOString());
     
     // Return proper error response
     try {
+      console.log("Attempting to render error page...");
       return res.status(500).render("admin-login", {
         title: "Admin Login - Edemy",
         error: "Server error. Please try again.",
@@ -332,6 +372,7 @@ app.post("/admin/login", async (req, res) => {
     } catch (renderError) {
       // If rendering fails, send plain text error
       console.error("Failed to render error page:", renderError);
+      console.error("Render error stack:", renderError.stack);
       return res.status(500).send("Internal Server Error");
     }
   }

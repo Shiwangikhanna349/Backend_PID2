@@ -1,6 +1,12 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const JWT_SECRET = process.env.JWT_SECRET?.trim(); // Import JWT_SECRET from auth middleware
+const JWT_SECRET = process.env.JWT_SECRET?.trim();
+
+// Validate JWT_SECRET
+if (!JWT_SECRET) {
+  console.error("ERROR: JWT_SECRET is not set in adminAuth middleware!");
+  throw new Error("JWT_SECRET is required but not set in environment variables");
+}
 
 // Middleware to authenticate admin users for EJS routes
 const authenticateAdmin = async (req, res, next) => {
