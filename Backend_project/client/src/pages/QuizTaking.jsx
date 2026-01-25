@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
-import { io } from "socket.io-client";
+import api from "../utils/axiosConfig";
+import { createSocketConnection } from "../utils/socketConfig";
 
 const QuizTaking = () => {
   const { id } = useParams();
@@ -47,12 +47,7 @@ const QuizTaking = () => {
     if (!quiz || !id) return;
 
     // Initialize WebSocket connection
-    const socket = io("http://localhost:5002", {
-      transports: ["websocket"],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
-    });
+    const socket = createSocketConnection();
 
     socketRef.current = socket;
 
@@ -286,9 +281,7 @@ const QuizTaking = () => {
 
   const fetchQuiz = async () => {
     try {
-      const response = await axios.get(
-        `http://localhost:5002/api/quizzes/${id}`
-      );
+      const response = await api.get(`/quizzes/${id}`);
       const quizData = response.data;
       console.log(`QuizTaking: Fetched quiz with ${quizData.questions?.length || 0} questions (totalQuestions: ${quizData.totalQuestions})`);
       setQuiz(quizData);

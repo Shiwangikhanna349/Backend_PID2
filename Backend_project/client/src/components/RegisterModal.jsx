@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import axios from "axios";
+import api from "../utils/axiosConfig";
 import { useAuth } from "../context/AuthContext";
 
 const RegisterModal = ({ isOpen, onClose }) => {
@@ -104,8 +104,8 @@ const RegisterModal = ({ isOpen, onClose }) => {
     setSuccessMessage("");
 
     try {
-      const response = await axios.post(
-        "http://localhost:5002/api/users/register",
+      const response = await api.post(
+        "/users/register",
         {
           firstName: formData.firstName,
           lastName: formData.lastName,

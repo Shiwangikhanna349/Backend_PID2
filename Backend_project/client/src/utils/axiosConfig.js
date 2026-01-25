@@ -1,11 +1,15 @@
 import axios from "axios";
 
+// Get API URL from environment variable or fallback to localhost for development
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5002/api";
+
 // Create axios instance with base configuration
 const api = axios.create({
-  baseURL: "http://localhost:5002/api",
+  baseURL: API_URL,
   headers: {
     "Content-Type": "application/json",
   },
+  withCredentials: true, // Important for CORS with credentials
 });
 
 // Request interceptor to add token to all requests

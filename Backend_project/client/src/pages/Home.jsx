@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
+import api from "../utils/axiosConfig";
 import Testimonials from "../components/Testimonials";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
@@ -16,7 +16,7 @@ const Home = () => {
 
   const fetchCourses = async () => {
     try {
-      const response = await axios.get("http://localhost:5002/api/courses");
+      const response = await api.get("/courses");
       setCourses(response.data);
     } catch (error) {
       console.error("Error fetching courses:", error);

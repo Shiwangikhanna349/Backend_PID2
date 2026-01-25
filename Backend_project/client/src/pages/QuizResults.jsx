@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import api from "../utils/axiosConfig";
 
 const QuizResults = () => {
   const { id } = useParams();
@@ -24,9 +24,7 @@ const QuizResults = () => {
 
   const fetchQuiz = async () => {
     try {
-      const response = await axios.get(
-        `http://localhost:5002/api/quizzes/${id}`
-      );
+      const response = await api.get(`/quizzes/${id}`);
       setQuiz(response.data);
     } catch (error) {
       console.error("Error fetching quiz:", error);

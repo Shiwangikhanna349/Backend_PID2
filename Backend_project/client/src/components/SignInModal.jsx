@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import axios from "axios";
+import api from "../utils/axiosConfig";
 import { useAuth } from "../context/AuthContext";
 
 const SignInModal = ({ isOpen, onClose }) => {
@@ -84,8 +84,8 @@ const SignInModal = ({ isOpen, onClose }) => {
     setSuccessMessage("");
 
     try {
-      const response = await axios.post(
-        "http://localhost:5002/api/users/login",
+      const response = await api.post(
+        "/users/login",
         {
           email: formData.email,
           password: formData.password,

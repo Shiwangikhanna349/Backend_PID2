@@ -15,15 +15,59 @@ const server = http.createServer(app);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+// CORS configuration - handle both single origin and array of origins
+const allowedOrigins = process.env.FRONTEND_URL 
+  ? (process.env.FRONTEND_URL.includes(',') 
+      ? process.env.FRONTEND_URL.split(',').map(url => url.trim())
+      : process.env.FRONTEND_URL)
+  : '*';
+
+// Helper function to normalize URLs (remove trailing slashes)
+const normalizeOrigin = (url) => {
+  if (!url) return url;
+  return url.replace(/\/$/, ''); // Remove trailing slash
+};
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: true
+    origin: function (origin, callback) {
+      // Allow requests with no origin (like mobile apps, Postman, or same-origin requests)
+      if (!origin) return callback(null, true);
+      
+      // If allowedOrigins is '*', allow all origins
+      if (allowedOrigins === '*') return callback(null, true);
+      
+      // Normalize the incoming origin
+      const normalizedOrigin = normalizeOrigin(origin);
+      
+      // If allowedOrigins is a string, check if it matches
+      if (typeof allowedOrigins === 'string') {
+        const normalizedAllowed = normalizeOrigin(allowedOrigins);
+        if (normalizedOrigin === normalizedAllowed) {
+          return callback(null, true);
+        }
+      }
+      
+      // If allowedOrigins is an array, check if origin is in the array
+      if (Array.isArray(allowedOrigins)) {
+        const normalizedAllowed = allowedOrigins.map(normalizeOrigin);
+        if (normalizedAllowed.indexOf(normalizedOrigin) !== -1) {
+          return callback(null, true);
+        }
+      }
+      
+      // Origin not allowed
+      console.warn(`CORS: Origin ${origin} not allowed. Allowed origins:`, allowedOrigins);
+      callback(new Error('Not allowed by CORS'));
+    },
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+    exposedHeaders: ["Authorization"],
+    credentials: true,
+    preflightContinue: false,
+    optionsSuccessStatus: 204
   })
 );
-app.options("*", cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -224,10 +268,12 @@ app.post("/admin/login", async (req, res) => {
     );
 
     // Set token in cookie with secure settings
+    // secure: true only in production (HTTPS required)
+    const isProduction = process.env.NODE_ENV === 'production';
     res.cookie("adminToken", token, {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: isProduction, // Only use secure cookies in production (HTTPS)
+      sameSite: isProduction ? "none" : "lax", // "none" requires secure: true
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
     });
@@ -389,9 +435,14 @@ if (!FRONTEND_URL) {
   process.exit(1);
 }
 
+// Socket.IO CORS configuration - handle multiple origins
+const socketCorsOrigin = FRONTEND_URL.includes(',')
+  ? FRONTEND_URL.split(',').map(url => url.trim())
+  : FRONTEND_URL;
+
 const io = new Server(server, {
   cors: {
-    origin: FRONTEND_URL, // React app URL from environment variable
+    origin: socketCorsOrigin, // React app URL(s) from environment variable
     methods: ["GET", "POST"],
     credentials: true,
   },

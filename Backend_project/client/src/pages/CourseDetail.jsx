@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../utils/axiosConfig";
 import VideoModal from "../components/VideoModal";
 import { useAuth } from "../context/AuthContext";
 
@@ -43,9 +43,7 @@ const CourseDetail = () => {
       return;
     }
     try {
-      const response = await axios.get(
-        `http://localhost:5002/api/courses/${id}/enrollment/${user.id}`
-      );
+      const response = await api.get(`/courses/${id}/enrollment/${user.id}`);
       setIsEnrolled(response.data.isEnrolled);
     } catch (error) {
       console.error("Error checking enrollment:", error);
@@ -58,9 +56,7 @@ const CourseDetail = () => {
   const fetchCourse = async () => {
     try {
       console.log("Fetching course with ID:", id);
-      const response = await axios.get(
-        `http://localhost:5002/api/courses/${id}`
-      );
+      const response = await api.get(`/courses/${id}`);
       console.log("Course data received:", response.data);
       setCourse(response.data);
     } catch (error) {
@@ -74,9 +70,7 @@ const CourseDetail = () => {
 
   const fetchQuizzes = async () => {
     try {
-      const response = await axios.get(
-        `http://localhost:5002/api/quizzes/course/${id}`
-      );
+      const response = await api.get(`/quizzes/course/${id}`);
       setQuizzes(response.data.filter(quiz => quiz.isPublished));
     } catch (error) {
       console.error("Error fetching quizzes:", error);
@@ -157,16 +151,13 @@ const CourseDetail = () => {
     setEnrolling(true);
 
     try {
-      const response = await axios.post(
-        `http://localhost:5002/api/courses/${id}/enroll`,
-        {
-          userId: user?.id || null, // If user is logged in, send userId
-          firstName: enrollmentForm.firstName.trim(),
-          lastName: enrollmentForm.lastName.trim(),
-          email: user?.email || enrollmentForm.email.trim(), // Use logged-in user's email if available
-          phone: enrollmentForm.phone.trim() || undefined,
-        }
-      );
+      const response = await api.post(`/courses/${id}/enroll`, {
+        userId: user?.id || null, // If user is logged in, send userId
+        firstName: enrollmentForm.firstName.trim(),
+        lastName: enrollmentForm.lastName.trim(),
+        email: user?.email || enrollmentForm.email.trim(), // Use logged-in user's email if available
+        phone: enrollmentForm.phone.trim() || undefined,
+      });
 
       // Update enrollment status
       setIsEnrolled(true);
