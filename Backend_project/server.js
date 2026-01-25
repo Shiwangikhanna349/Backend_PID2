@@ -1,6 +1,16 @@
 // Load environment variables FIRST before any other imports
 const path = require("path");
+// Load .env file if it exists (for local development)
+// In production (Render), environment variables are set directly
 require("dotenv").config({ path: path.resolve(__dirname, ".env") });
+
+// Debug: Log environment variable status (without exposing secrets)
+console.log("Environment check:");
+console.log("- NODE_ENV:", process.env.NODE_ENV || "not set");
+console.log("- JWT_SECRET:", process.env.JWT_SECRET ? `SET (length: ${process.env.JWT_SECRET.length})` : "NOT SET");
+console.log("- MONGODB_URI:", process.env.MONGODB_URI ? "SET" : "NOT SET");
+console.log("- FRONTEND_URL:", process.env.FRONTEND_URL ? "SET" : "NOT SET");
+console.log("- PORT:", process.env.PORT || "not set");
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -254,18 +264,41 @@ app.post("/admin/login", async (req, res) => {
       });
     }
 
+    // Validate JWT_SECRET before generating token
+    if (!JWT_SECRET || JWT_SECRET === "your-secret-key-change-in-production" || JWT_SECRET.length < 10) {
+      console.error("ERROR: JWT_SECRET is not properly configured!");
+      console.error("JWT_SECRET value:", JWT_SECRET ? `"${JWT_SECRET.substring(0, 10)}..." (length: ${JWT_SECRET.length})` : "undefined");
+      console.error("NODE_ENV:", process.env.NODE_ENV);
+      console.error("process.env.JWT_SECRET exists:", !!process.env.JWT_SECRET);
+      return res.status(500).render("admin-login", {
+        title: "Admin Login - Edemy",
+        error: "Server configuration error. Please contact administrator.",
+        success: undefined,
+      });
+    }
+
     // Generate JWT token with proper payload
-    const token = jwt.sign(
-      {
-        userId: user._id.toString(),
-        email: user.email,
-        role: user.role,
-      },
-      JWT_SECRET,
-      {
-        expiresIn: "7d",
-      }
-    );
+    let token;
+    try {
+      token = jwt.sign(
+        {
+          userId: user._id.toString(),
+          email: user.email,
+          role: user.role,
+        },
+        JWT_SECRET,
+        {
+          expiresIn: "7d",
+        }
+      );
+    } catch (jwtError) {
+      console.error("JWT signing error:", jwtError);
+      return res.status(500).render("admin-login", {
+        title: "Admin Login - Edemy",
+        error: "Authentication error. Please try again.",
+        success: undefined,
+      });
+    }
 
     // Set token in cookie with secure settings
     // secure: true only in production (HTTPS required)
@@ -282,11 +315,20 @@ app.post("/admin/login", async (req, res) => {
     res.redirect("/admin");
   } catch (error) {
     console.error("Admin login error:", error);
-    res.render("admin-login", {
-      title: "Admin Login - Edemy",
-      error: "Server error. Please try again.",
-      success: undefined,
-    });
+    console.error("Error stack:", error.stack);
+    
+    // Return proper error response
+    try {
+      return res.status(500).render("admin-login", {
+        title: "Admin Login - Edemy",
+        error: "Server error. Please try again.",
+        success: undefined,
+      });
+    } catch (renderError) {
+      // If rendering fails, send plain text error
+      console.error("Failed to render error page:", renderError);
+      return res.status(500).send("Internal Server Error");
+    }
   }
 });
 
