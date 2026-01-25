@@ -1,8 +1,6 @@
 const jwt = require("jsonwebtoken");
+const JWT_SECRET = process.env.JWT_SECRET;  // Get JWT_SECRET from environment variables
 const User = require("../models/User");
-
-// JWT Secret - In production, use environment variable
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
 // Middleware to verify JWT token
 const authenticateToken = async (req, res, next) => {
