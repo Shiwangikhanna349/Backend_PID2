@@ -107,7 +107,12 @@ const Course = require("./models/Course");
 const Quiz = require("./models/Quiz");
 const { authenticateAdmin } = require("./middleware/adminAuth");
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET } = require("./middleware/auth");
+const JWT_SECRET = process.env.JWT_SECRET?.trim();
+
+if (!JWT_SECRET) {
+  console.error("JWT_SECRET is not set");
+  process.exit(1);
+}
 
 // Admin setup route (public, only works if no admin exists)
 app.get("/admin/setup", async (req, res) => {
