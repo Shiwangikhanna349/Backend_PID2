@@ -15,7 +15,15 @@ const server = http.createServer(app);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
+  })
+);
+app.options("*", cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -62,7 +70,7 @@ app.get("/admin/setup", async (req, res) => {
       adminEmails: adminEmails,
       error: req.query.error,
       success: req.query.success,
-    });
+    }); 
   } catch (error) {
     console.error("Admin setup page error:", error);
     res.status(500).send("Server Error");
@@ -218,9 +226,9 @@ app.post("/admin/login", async (req, res) => {
     // Set token in cookie with secure settings
     res.cookie("adminToken", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production", // Use secure cookies in production
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      secure: true,
+      sameSite: "none",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
     });
 
