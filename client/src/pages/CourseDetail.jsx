@@ -34,8 +34,14 @@ const CourseDetail = () => {
     fetchCourse();
     fetchQuizzes();
     fetchPdfNotes();
-    checkEnrollmentStatus();
-  }, [id, user]);
+
+    if (user?.id) {
+      checkEnrollmentStatus();
+    } else {
+      setIsEnrolled(false);
+      setCheckingEnrollment(false);
+    }
+  }, [id, user?.id]);
 
   const checkEnrollmentStatus = async () => {
     // If user is not logged in, they are not enrolled
@@ -53,6 +59,71 @@ const CourseDetail = () => {
     } finally {
       setCheckingEnrollment(false);
     }
+  };
+  const enrollAfterPayment = async () => {
+    try {
+      const response = await api.post(`/courses/${id}/enroll`, {
+        userId: user?.id,
+        firstName: user?.firstName,
+        lastName: user?.lastName,
+        email: user?.email,
+      });
+
+      setIsEnrolled(true); // 🔥 THIS IS KEY
+    } catch (error) {
+      console.error(error);
+      alert("Enrollment failed after payment");
+    }
+  };
+  const handlePayment = async () => {
+    const res = await fetch(`http://localhost:5002/api/payment/create-order`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ amount: course.price }),
+    });
+
+    const order = await res.json();
+    if (!res.ok || !order?.id) {
+      console.error("create-order failed:", order);
+      alert(order?.error || "Could not start payment. Try again.");
+      return;
+    }
+
+    const options = {
+      key: "rzp_test_SZ7ZuIaI5C2KUx",
+      amount: order.amount,
+      currency: "INR",
+      order_id: order.id,
+
+      handler: async function (response) {
+        console.log("FULL RESPONSE:", response); // 🔍 check this
+      
+        const verify = await fetch("http://localhost:5002/api/payment/verify-payment", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          }),
+        });
+      
+        const result = await verify.json();
+      
+        if (result.success) {
+          await enrollAfterPayment();
+        } else {
+          alert("Payment Failed ❌");
+        }
+      },
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.open();
   };
 
   const fetchCourse = async () => {
@@ -73,7 +144,7 @@ const CourseDetail = () => {
   const fetchQuizzes = async () => {
     try {
       const response = await api.get(`/quizzes/course/${id}`);
-      setQuizzes(response.data.filter(quiz => quiz.isPublished));
+      setQuizzes(response.data.filter((quiz) => quiz.isPublished));
     } catch (error) {
       console.error("Error fetching quizzes:", error);
       setQuizzes([]);
@@ -148,13 +219,13 @@ const CourseDetail = () => {
 
   const handleEnrollmentSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validation
     if (!enrollmentForm.firstName.trim() || !enrollmentForm.lastName.trim()) {
       alert("Please enter your first name and last name.");
       return;
     }
-    
+
     if (!user && !enrollmentForm.email.trim()) {
       alert("Please enter your email address.");
       return;
@@ -189,12 +260,13 @@ const CourseDetail = () => {
         // For now, we'll just show success
       }
 
-      alert("Enrollment successful! You now have access to all course content.");
+      alert(
+        "Enrollment successful! You now have access to all course content.",
+      );
     } catch (error) {
       console.error("Enrollment error:", error);
       alert(
-        error.response?.data?.message ||
-          "Failed to enroll. Please try again."
+        error.response?.data?.message || "Failed to enroll. Please try again.",
       );
     } finally {
       setEnrolling(false);
@@ -333,14 +405,28 @@ const CourseDetail = () => {
                       </div>
                       <div>
                         <div className="text-lg font-semibold text-gray-900">
-                          {course.syllabus?.reduce((total, section) => total + (section.lectures?.length || 0), 0) || course.lessons || 0} lessons
+                          {course.syllabus?.reduce(
+                            (total, section) =>
+                              total + (section.lectures?.length || 0),
+                            0,
+                          ) ||
+                            course.lessons ||
+                            0}{" "}
+                          lessons
                         </div>
                         <div className="text-sm text-gray-600">Lessons</div>
                       </div>
                     </div>
                   </div>
 
-                  {isEnrolled ? (
+                  {checkingEnrollment ? (
+                    <button
+                      disabled
+                      className="w-full bg-gray-400 text-white font-bold text-lg py-4 px-6 rounded-lg"
+                    >
+                      Checking...
+                    </button>
+                  ) : isEnrolled ? (
                     <div className="bg-green-100 border-2 border-green-400 text-green-800 px-4 py-4 rounded-lg text-center">
                       <svg
                         className="w-8 h-8 mx-auto mb-2 text-green-600"
@@ -358,10 +444,10 @@ const CourseDetail = () => {
                     </div>
                   ) : (
                     <button
-                      onClick={openEnrollmentModal}
+                      onClick={handlePayment}
                       className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
                     >
-                      Enroll Now
+                      Buy Now for ₹{course.price}
                     </button>
                   )}
                 </div>
@@ -430,7 +516,7 @@ const CourseDetail = () => {
                                     openVideoModal(
                                       lecture.videoId,
                                       lecture.title,
-                                      lecture.description
+                                      lecture.description,
                                     )
                                   }
                                   className={`flex items-center flex-1 text-left hover:bg-gray-50 p-2 rounded-lg transition-colors duration-200 ${
@@ -540,7 +626,7 @@ const CourseDetail = () => {
                           target="_blank"
                           rel="noopener noreferrer"
                           download
-                          className="inline-flex justify-center items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
+                          className="inline-flex justify-center items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors shrink-0"
                         >
                           Download PDF
                         </a>
@@ -633,7 +719,10 @@ const CourseDetail = () => {
                           </p>
                         )}
                         <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
-                          <span>{quiz.questions?.length || quiz.totalQuestions || 0} Questions</span>
+                          <span>
+                            {quiz.questions?.length || quiz.totalQuestions || 0}{" "}
+                            Questions
+                          </span>
                           <span>•</span>
                           <span>{quiz.timeLimit} min</span>
                           <span>•</span>
@@ -641,7 +730,7 @@ const CourseDetail = () => {
                         </div>
                         <button
                           onClick={() => navigate(`/quiz/${quiz._id}`)}
-                          className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
                         >
                           Play Quiz
                         </button>
@@ -650,7 +739,7 @@ const CourseDetail = () => {
                   </div>
                 </div>
               )}
-              
+
               {!isEnrolled && quizzes.length > 0 && (
                 <div className="mb-12">
                   <div className="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
@@ -671,7 +760,8 @@ const CourseDetail = () => {
                       Quizzes Locked
                     </h3>
                     <p className="text-gray-600 mb-4">
-                      Enroll in this course to access quizzes and test your knowledge.
+                      Enroll in this course to access quizzes and test your
+                      knowledge.
                     </p>
                     <button
                       onClick={openEnrollmentModal}
@@ -806,7 +896,8 @@ const CourseDetail = () => {
                 {user && (
                   <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
                     <p className="text-sm text-blue-800">
-                      <strong>Enrolling as:</strong> {user.firstName} {user.lastName} ({user.email})
+                      <strong>Enrolling as:</strong> {user.firstName}{" "}
+                      {user.lastName} ({user.email})
                     </p>
                     <p className="text-xs text-blue-600 mt-1">
                       The course will be added to your account.

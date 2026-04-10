@@ -132,7 +132,7 @@ const QuizResults = () => {
           <p className="text-red-600">No results available!</p>
           <button
             onClick={() => navigate(`/quiz/${id}`)}
-            className="mt-4 bg-purple-600 hover:bg-purple-700 text-white px-6 py-2 rounded-lg"
+            className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg"
           >
             Take Quiz
           </button>
@@ -161,7 +161,7 @@ const QuizResults = () => {
         </div>
 
         {/* Score Card */}
-        <div className="bg-gradient-to-r from-purple-500 to-purple-600 rounded-lg p-6 text-white mb-8">
+        <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg p-6 text-white mb-8">
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
               <div className="text-3xl font-bold">{results.correctCount}</div>
@@ -313,7 +313,7 @@ const QuizResults = () => {
           {quiz.allowRetakes && (
             <button
               onClick={() => navigate(`/quiz/${id}`)}
-              className="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200"
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200"
             >
               Retake Quiz
             </button>

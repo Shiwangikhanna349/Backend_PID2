@@ -406,7 +406,7 @@ const QuizTaking = () => {
 
           <button
             onClick={startQuiz}
-            className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition-colors duration-200"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition-colors duration-200"
           >
             Start Quiz
           </button>
@@ -428,7 +428,7 @@ const QuizTaking = () => {
               </p>
               <div className="w-32 bg-gray-200 rounded-full h-2">
                 <div
-                  className="bg-purple-600 h-2 rounded-full transition-all duration-300"
+                  className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                   style={{
                     width: `${(getAnsweredCount() / (totalQuestions || 1)) * 100}%`,
                   }}
@@ -484,7 +484,7 @@ const QuizTaking = () => {
                     <textarea
                       value={answers[qIndex] || ""}
                       onChange={(e) => handleAnswerChange(qIndex, e.target.value)}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                       rows="4"
                       placeholder="Type your answer here..."
                     />
@@ -502,7 +502,7 @@ const QuizTaking = () => {
                           value={oIndex}
                           checked={answers[qIndex] === oIndex}
                           onChange={() => handleAnswerChange(qIndex, oIndex)}
-                          className="mr-3 h-4 w-4 text-purple-600 focus:ring-purple-500"
+                          className="mr-3 h-4 w-4 text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-gray-700">{option.text}</span>
                       </label>
@@ -519,7 +519,7 @@ const QuizTaking = () => {
               type="button"
               onClick={() => handleSubmit(false)}
               disabled={submitting}
-              className="flex-1 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
+              className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>
@@ -557,7 +557,7 @@ const QuizTaking = () => {
               <div className="flex gap-3">
                 <button
                   onClick={() => handleSubmit(true)}
-                  className="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
                 >
                   Yes, Submit
                 </button>
@@ -576,7 +576,7 @@ const QuizTaking = () => {
         {submitting && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg shadow-xl p-8 max-w-sm w-full mx-4 text-center">
-              <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-purple-600 mx-auto mb-4"></div>
+              <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto mb-4"></div>
               <h3 className="text-xl font-bold text-gray-900 mb-2">
                 Submitting Quiz...
               </h3>

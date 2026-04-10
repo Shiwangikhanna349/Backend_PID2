@@ -1,20 +1,8 @@
-// Load environment variables FIRST before any other imports
 const path = require("path");
 const fs = require("fs");
-// Load .env file if it exists (for local development)
-// In production (Render), environment variables are set directly
 if (process.env.NODE_ENV !== "production") {
   require("dotenv").config();
 }
-
-// Debug: Log environment variable status (without exposing secrets)
-console.log("Environment check:");
-console.log("- NODE_ENV:", process.env.NODE_ENV || "not set");
-console.log("- JWT_SECRET:", process.env.JWT_SECRET ? `SET (length: ${process.env.JWT_SECRET.length})` : "NOT SET");
-console.log("- MONGODB_URI:", process.env.MONGODB_URI ? "SET" : "NOT SET");
-console.log("- FRONTEND_URL:", process.env.FRONTEND_URL ? "SET" : "NOT SET");
-console.log("- PORT:", process.env.PORT || "not set");
-
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -28,32 +16,22 @@ const server = http.createServer(app);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
-// CORS configuration - handle both single origin and array of origins
-const allowedOrigins = process.env.FRONTEND_URL 
-  ? (process.env.FRONTEND_URL.includes(',') 
-      ? process.env.FRONTEND_URL.split(',').map(url => url.trim())
-      : process.env.FRONTEND_URL)
-  : '*';
-
-// Helper function to normalize URLs (remove trailing slashes)
-const normalizeOrigin = (url) => {
-  if (!url) return url;
-  return url.replace(/\/$/, ''); // Remove trailing slash
-};
-
-app.use(cors({
-  origin: true,
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// MongoDB URI from environment variable
 const MONGODB_URI = process.env.MONGODB_URI;
 
 if (!MONGODB_URI) {
-  console.error("Error: MONGODB_URI is required in environment variables. Please check your .env file.");
+  console.error(
+    "Error: MONGODB_URI is required in environment variables. Please check your .env file.",
+  );
   process.exit(1);
 }
 
@@ -76,6 +54,7 @@ app.use("/api/courses", require("./routes/courses"));
 app.use("/api/users", require("./routes/users"));
 app.use("/api/quizzes", require("./routes/quizzes"));
 app.use("/api/notes", require("./routes/notes"));
+app.use("/api/payment", require("./routes/payment"));
 
 const User = require("./models/User");
 const Course = require("./models/Course");
@@ -89,22 +68,22 @@ if (!JWT_SECRET) {
   process.exit(1);
 }
 
-// Admin setup route (public, only works if no admin exists)
 app.get("/admin/setup", async (req, res) => {
   try {
-    // Check if any admin exists
     const adminExists = await User.findOne({ role: "admin" });
-    const adminEmails = adminExists 
-      ? await User.find({ role: "admin" }).select("email firstName lastName").lean()
+    const adminEmails = adminExists
+      ? await User.find({ role: "admin" })
+          .select("email firstName lastName")
+          .lean()
       : [];
-    
+
     res.render("admin-setup", {
       title: "Admin Setup - Edemy",
       adminExists: !!adminExists,
       adminEmails: adminEmails,
       error: req.query.error,
       success: req.query.success,
-    }); 
+    });
   } catch (error) {
     console.error("Admin setup page error:", error);
     res.status(500).send("Server Error");
@@ -116,23 +95,29 @@ app.post("/admin/setup", async (req, res) => {
   try {
     // Check if any admin already exists
     const adminExists = await User.findOne({ role: "admin" });
-    
+
     // If admin exists, require authentication to create additional admins
     if (adminExists) {
       // Check if user is already logged in as admin
       const token = req.cookies.adminToken || req.cookies.token;
       if (!token) {
-        return res.redirect("/admin/setup?error=Admin account already exists. Please login first to create additional admin accounts.");
+        return res.redirect(
+          "/admin/setup?error=Admin account already exists. Please login first to create additional admin accounts.",
+        );
       }
-      
+
       try {
         const decoded = jwt.verify(token, JWT_SECRET);
         const currentUser = await User.findById(decoded.userId);
         if (!currentUser || currentUser.role !== "admin") {
-          return res.redirect("/admin/setup?error=Only existing admins can create additional admin accounts. Please login first.");
+          return res.redirect(
+            "/admin/setup?error=Only existing admins can create additional admin accounts. Please login first.",
+          );
         }
       } catch (authError) {
-        return res.redirect("/admin/setup?error=Invalid session. Please login first to create additional admin accounts.");
+        return res.redirect(
+          "/admin/setup?error=Invalid session. Please login first to create additional admin accounts.",
+        );
       }
     }
 
@@ -144,7 +129,9 @@ app.post("/admin/setup", async (req, res) => {
     }
 
     if (password.length < 6) {
-      return res.redirect("/admin/setup?error=Password must be at least 6 characters long.");
+      return res.redirect(
+        "/admin/setup?error=Password must be at least 6 characters long.",
+      );
     }
 
     if (password !== confirmPassword) {
@@ -154,7 +141,9 @@ app.post("/admin/setup", async (req, res) => {
     // Check if user with email already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return res.redirect("/admin/setup?error=User with this email already exists.");
+      return res.redirect(
+        "/admin/setup?error=User with this email already exists.",
+      );
     }
 
     // Create admin user
@@ -169,16 +158,18 @@ app.post("/admin/setup", async (req, res) => {
 
     await adminUser.save();
 
-    const successMessage = adminExists 
-      ? "Additional admin account created successfully!" 
+    const successMessage = adminExists
+      ? "Additional admin account created successfully!"
       : "Admin account created successfully! You can now login.";
-    
+
     res.redirect(`/admin/login?success=${encodeURIComponent(successMessage)}`);
   } catch (error) {
     console.error("Admin setup error:", error);
     if (error.name === "ValidationError") {
       const errors = Object.values(error.errors).map((err) => err.message);
-      return res.redirect(`/admin/setup?error=${encodeURIComponent(errors.join(", "))}`);
+      return res.redirect(
+        `/admin/setup?error=${encodeURIComponent(errors.join(", "))}`,
+      );
     }
     res.redirect("/admin/setup?error=Server error. Please try again.");
   }
@@ -215,7 +206,7 @@ app.post("/admin/login", async (req, res) => {
     console.log("Looking up user in database...");
     const user = await User.findOne({ email });
     console.log("User found:", user ? "yes" : "no");
-    
+
     if (!user) {
       console.log("User not found for email:", email);
       return res.render("admin-login", {
@@ -249,7 +240,7 @@ app.post("/admin/login", async (req, res) => {
     console.log("Validating password...");
     const isPasswordValid = await user.comparePassword(password);
     console.log("Password valid:", isPasswordValid);
-    
+
     if (!isPasswordValid) {
       console.log("Invalid password");
       return res.render("admin-login", {
@@ -265,10 +256,19 @@ app.post("/admin/login", async (req, res) => {
     console.log("Validating JWT_SECRET...");
     console.log("JWT_SECRET exists:", !!JWT_SECRET);
     console.log("JWT_SECRET length:", JWT_SECRET ? JWT_SECRET.length : 0);
-    
-    if (!JWT_SECRET || JWT_SECRET === "your-secret-key-change-in-production" || JWT_SECRET.length < 10) {
+
+    if (
+      !JWT_SECRET ||
+      JWT_SECRET === "your-secret-key-change-in-production" ||
+      JWT_SECRET.length < 10
+    ) {
       console.error("ERROR: JWT_SECRET is not properly configured!");
-      console.error("JWT_SECRET value:", JWT_SECRET ? `"${JWT_SECRET.substring(0, 10)}..." (length: ${JWT_SECRET.length})` : "undefined");
+      console.error(
+        "JWT_SECRET value:",
+        JWT_SECRET
+          ? `"${JWT_SECRET.substring(0, 10)}..." (length: ${JWT_SECRET.length})`
+          : "undefined",
+      );
       console.error("NODE_ENV:", process.env.NODE_ENV);
       console.error("process.env.JWT_SECRET exists:", !!process.env.JWT_SECRET);
       return res.status(500).render("admin-login", {
@@ -291,7 +291,7 @@ app.post("/admin/login", async (req, res) => {
         JWT_SECRET,
         {
           expiresIn: "7d",
-        }
+        },
       );
       console.log("JWT token generated successfully");
     } catch (jwtError) {
@@ -306,9 +306,9 @@ app.post("/admin/login", async (req, res) => {
 
     // Set token in cookie with secure settings
     console.log("Setting cookie...");
-    const isProduction = process.env.NODE_ENV === 'production';
+    const isProduction = process.env.NODE_ENV === "production";
     console.log("Is production:", isProduction);
-    
+
     try {
       res.cookie("adminToken", token, {
         httpOnly: true,
@@ -333,7 +333,7 @@ app.post("/admin/login", async (req, res) => {
     console.error("Error message:", error.message);
     console.error("Error stack:", error.stack);
     console.error("Error at:", new Date().toISOString());
-    
+
     // Return proper error response
     try {
       console.log("Attempting to render error page...");
@@ -365,7 +365,10 @@ app.get("/admin", authenticateAdmin, async (req, res) => {
     // Count users excluding admins for display
     const totalUsers = await User.countDocuments({ role: { $ne: "admin" } });
     const totalCourses = await Course.countDocuments();
-    const activeUsers = await User.countDocuments({ isActive: true, role: { $ne: "admin" } });
+    const activeUsers = await User.countDocuments({
+      isActive: true,
+      role: { $ne: "admin" },
+    });
     const adminCount = await User.countDocuments({ role: "admin" });
 
     res.render("admin", {
@@ -387,8 +390,10 @@ app.get("/admin", authenticateAdmin, async (req, res) => {
 app.get("/admin/users", authenticateAdmin, async (req, res) => {
   try {
     // Get all users except admins (filter out admin role)
-    const users = await User.find({ role: { $ne: "admin" } }).sort({ createdAt: -1 });
-    
+    const users = await User.find({ role: { $ne: "admin" } }).sort({
+      createdAt: -1,
+    });
+
     // Get admin count separately (for stats, but don't show details)
     const adminCount = await User.countDocuments({ role: "admin" });
 
@@ -435,27 +440,31 @@ app.get("/admin/quizzes", authenticateAdmin, async (req, res) => {
   }
 });
 
-app.get("/admin/courses/:courseId/quizzes", authenticateAdmin, async (req, res) => {
-  try {
-    const course = await Course.findById(req.params.courseId);
-    if (!course) {
-      return res.status(404).send("Course not found");
+app.get(
+  "/admin/courses/:courseId/quizzes",
+  authenticateAdmin,
+  async (req, res) => {
+    try {
+      const course = await Course.findById(req.params.courseId);
+      if (!course) {
+        return res.status(404).send("Course not found");
+      }
+
+      const quizzes = await Quiz.find({ courseId: req.params.courseId }).sort({
+        createdAt: -1,
+      });
+
+      res.render("course-quizzes", {
+        title: `${course.title} - Quiz Management - Edemy Admin`,
+        course: course,
+        quizzes: quizzes,
+      });
+    } catch (error) {
+      console.error("Course quizzes page error:", error);
+      res.status(500).send("Server Error");
     }
-
-    const quizzes = await Quiz.find({ courseId: req.params.courseId }).sort({
-      createdAt: -1,
-    });
-
-    res.render("course-quizzes", {
-      title: `${course.title} - Quiz Management - Edemy Admin`,
-      course: course,
-      quizzes: quizzes,
-    });
-  } catch (error) {
-    console.error("Course quizzes page error:", error);
-    res.status(500).send("Server Error");
-  }
-});
+  },
+);
 
 // Update user role route
 app.post("/admin/users/:userId/role", authenticateAdmin, async (req, res) => {
@@ -465,7 +474,9 @@ app.post("/admin/users/:userId/role", authenticateAdmin, async (req, res) => {
 
     // Validate role
     if (!["student", "instructor"].includes(role)) {
-      return res.redirect("/admin/users?error=Invalid role. Cannot change to admin role.");
+      return res.redirect(
+        "/admin/users?error=Invalid role. Cannot change to admin role.",
+      );
     }
 
     // Prevent changing admin roles through this route
@@ -475,7 +486,9 @@ app.post("/admin/users/:userId/role", authenticateAdmin, async (req, res) => {
     }
 
     if (user.role === "admin") {
-      return res.redirect("/admin/users?error=Cannot change admin role through this interface.");
+      return res.redirect(
+        "/admin/users?error=Cannot change admin role through this interface.",
+      );
     }
 
     // Update user role
@@ -492,13 +505,15 @@ app.post("/admin/users/:userId/role", authenticateAdmin, async (req, res) => {
 // Initialize Socket.IO
 const FRONTEND_URL = process.env.FRONTEND_URL;
 if (!FRONTEND_URL) {
-  console.error("Error: FRONTEND_URL is required in environment variables. Please check your .env file.");
+  console.error(
+    "Error: FRONTEND_URL is required in environment variables. Please check your .env file.",
+  );
   process.exit(1);
 }
 
 // Socket.IO CORS configuration - handle multiple origins
-const socketCorsOrigin = FRONTEND_URL.includes(',')
-  ? FRONTEND_URL.split(',').map(url => url.trim())
+const socketCorsOrigin = FRONTEND_URL.includes(",")
+  ? FRONTEND_URL.split(",").map((url) => url.trim())
   : FRONTEND_URL;
 
 const io = new Server(server, {
@@ -531,7 +546,9 @@ io.on("connection", (socket) => {
 
       // Join the quiz room
       socket.join(getQuizRoom(quizId));
-      console.log(`Socket ${socket.id} joined quiz room: ${getQuizRoom(quizId)}`);
+      console.log(
+        `Socket ${socket.id} joined quiz room: ${getQuizRoom(quizId)}`,
+      );
 
       // Track participant in quiz room
       if (!quizRooms.has(quizId)) {
@@ -577,7 +594,9 @@ io.on("connection", (socket) => {
 
       const session = studentSessions.get(socket.id);
       if (!session || session.quizId !== quizId) {
-        socket.emit("error", { message: "Quiz session not found. Please join the quiz first." });
+        socket.emit("error", {
+          message: "Quiz session not found. Please join the quiz first.",
+        });
         return;
       }
 
@@ -617,7 +636,9 @@ io.on("connection", (socket) => {
               quizId: quizId,
             });
 
-            console.log(`Auto-submitting quiz ${quizId} for socket ${socket.id}`);
+            console.log(
+              `Auto-submitting quiz ${quizId} for socket ${socket.id}`,
+            );
             return;
           }
 
@@ -647,7 +668,9 @@ io.on("connection", (socket) => {
               quizId: quizId,
             });
 
-            console.log(`Auto-submitting quiz ${quizId} for socket ${socket.id}`);
+            console.log(
+              `Auto-submitting quiz ${quizId} for socket ${socket.id}`,
+            );
           }
         }, 1000);
 
@@ -726,7 +749,9 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT;
 if (!PORT) {
-  console.error("Error: PORT is required in environment variables. Please check your .env file.");
+  console.error(
+    "Error: PORT is required in environment variables. Please check your .env file.",
+  );
   process.exit(1);
 }
 
@@ -734,5 +759,5 @@ server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`WebSocket server initialized`);
   console.log(`Frontend URL: ${FRONTEND_URL}`);
-  console.log(`Node Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`Node Environment: ${process.env.NODE_ENV || "development"}`);
 });
