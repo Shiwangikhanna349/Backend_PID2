@@ -3,11 +3,18 @@ import { useParams, useNavigate } from "react-router-dom";
 import api from "../utils/axiosConfig";
 import VideoModal from "../components/VideoModal";
 import { useAuth } from "../context/AuthContext";
+import { useChatbotContext } from "../context/ChatbotContext";
 
 const CourseDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const {
+    setCourseContext,
+    setLectureContext,
+    clearLectureContext,
+    clearAllContext,
+  } = useChatbotContext();
   const [course, setCourse] = useState(null);
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +49,20 @@ const CourseDetail = () => {
       setCheckingEnrollment(false);
     }
   }, [id, user?.id]);
+
+  useEffect(() => {
+    if (course?.title) {
+      setCourseContext({
+        title: course.title,
+        subtitle: course.subtitle,
+        description: course.description,
+      });
+    }
+  }, [course?.title, course?.subtitle, course?.description, setCourseContext]);
+
+  useEffect(() => {
+    return () => clearAllContext();
+  }, [id, clearAllContext]);
 
   const checkEnrollmentStatus = async () => {
     // If user is not logged in, they are not enrolled
@@ -169,6 +190,7 @@ const CourseDetail = () => {
   };
 
   const openVideoModal = (videoId, title, description) => {
+    setLectureContext({ title, description });
     setVideoModal({
       isOpen: true,
       videoId,
@@ -178,6 +200,7 @@ const CourseDetail = () => {
   };
 
   const closeVideoModal = () => {
+    clearLectureContext();
     setVideoModal({
       isOpen: false,
       videoId: "",
@@ -873,6 +896,8 @@ const CourseDetail = () => {
         videoId={videoModal.videoId}
         title={videoModal.title}
         description={videoModal.description}
+        courseTitle={course?.title}
+        isLoggedIn={Boolean(user)}
       />
 
       {/* Enrollment Modal */}

@@ -1,8 +1,7 @@
 const path = require("path");
 const fs = require("fs");
-if (process.env.NODE_ENV !== "production") {
-  require("dotenv").config();
-}
+// Load .env from the project root (next to server.js), not process.cwd() — fixes AI keys when starting from another directory.
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -55,6 +54,7 @@ app.use("/api/users", require("./routes/users"));
 app.use("/api/quizzes", require("./routes/quizzes"));
 app.use("/api/notes", require("./routes/notes"));
 app.use("/api/payment", require("./routes/payment"));
+app.use("/api/tutor", require("./routes/tutor"));
 
 const User = require("./models/User");
 const Course = require("./models/Course");

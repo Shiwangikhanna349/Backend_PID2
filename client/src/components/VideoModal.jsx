@@ -1,6 +1,15 @@
 import React, { useEffect } from "react";
+import LearningAssistantPanel from "./LearningAssistantPanel";
 
-const VideoModal = ({ isOpen, onClose, videoId, title, description }) => {
+const VideoModal = ({
+  isOpen,
+  onClose,
+  videoId,
+  title,
+  description,
+  courseTitle,
+  isLoggedIn,
+}) => {
   useEffect(() => {
     const handleEscKey = (event) => {
       if (event.key === "Escape") {
@@ -85,6 +94,13 @@ const VideoModal = ({ isOpen, onClose, videoId, title, description }) => {
                 "Watch this comprehensive lecture to understand the key concepts and practical applications."}
             </p>
           </div>
+
+          <LearningAssistantPanel
+            courseTitle={courseTitle}
+            lectureTitle={title}
+            lectureDescription={description}
+            isLoggedIn={isLoggedIn}
+          />
         </div>
       </div>
     </div>

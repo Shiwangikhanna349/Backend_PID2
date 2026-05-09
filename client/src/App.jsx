@@ -13,6 +13,8 @@ import SignInModal from "./components/SignInModal";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ModalProvider, useModal } from "./context/ModalContext";
 import { AuthProvider } from "./context/AuthContext";
+import { ChatbotProvider } from "./context/ChatbotContext";
+import ChatbotWidget from "./components/ChatbotWidget";
 import "./index.css";
 
 function AppContent() {
@@ -73,6 +75,8 @@ function AppContent() {
         onClose={closeRegisterModal}
       />
       <SignInModal isOpen={isSignInModalOpen} onClose={closeSignInModal} />
+
+      <ChatbotWidget />
     </>
   );
 }
@@ -82,7 +86,9 @@ function App() {
     <AuthProvider>
       <ModalProvider>
         <Router>
-          <AppContent />
+          <ChatbotProvider>
+            <AppContent />
+          </ChatbotProvider>
         </Router>
       </ModalProvider>
     </AuthProvider>

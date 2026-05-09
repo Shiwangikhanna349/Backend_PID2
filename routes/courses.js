@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const Course = require("../models/Course");
+const sendEnrollmentMail = require("../services/sendEnrollmentMail");
 
 router.get("/", async (req, res) => {
   try {
@@ -154,6 +155,14 @@ router.post("/:id/enroll", async (req, res) => {
     // Update course student count
     course.studentCount = (course.studentCount || 0) + 1;
     await course.save();
+
+    const learnerName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+    void sendEnrollmentMail(
+      user.email,
+      course.title,
+      learnerName || user.email,
+      course.instructor
+    );
 
     res.status(200).json({
       message: "Enrollment successful",
